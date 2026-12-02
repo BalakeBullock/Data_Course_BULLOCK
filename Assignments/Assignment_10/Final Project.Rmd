@@ -1,0 +1,237 @@
+---
+title: "Final Project"
+author: "Blake Bullock"
+date: "2026-12-01"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Background
+My objective here is to see if length is affected by any of the factors including type, diet, where they lived, and when they lived. This dataset is called, "Jurassic Park - The Exhaustive Dinosaur Dataset." by KamranJanjua.  
+
+For this dataset I had to clean up a lot to make it useable. I cleaned up some of the time columns. They had a lot of words that made it unsuable in data. Other than that it wasn't too much work cleaning up the data
+
+
+
+# Initial Observations
+  Here are my six initial graphs. I explored the different things I could look into. Most of these are looking at whether or not I could see any tends with the different geological periods and diets and types. There were some interesting discoveries made. I noticed that a lot more Dinosaurs were found in the Cretaceous than other time periods. I don't know if that is because we haven't found those lower geological deposits or if the era was more beneficial in the Cretaceous for fossils be preserved.  
+  
+  
+  The first two are the same data but just displayed differently. I wanted to see if the different time periods would have different amounts of diets. Interestingly the ratios from the second graph shows that the ratio of diets have stayed pretty consistent through the times. The next set of graphs shows the different geological periods and the spread of types of dinosaurs. This was interesting when we look at the percentage graph. This shows that there is a decrease in sauropod and an increas in larger theropods. This to me I ofund interesting and wonder if it is corrilated at all. The last set of plots shows the types of dinosaurs and they diets. What is interesting is that only the theropods are carnivorous. 
+
+```{r echo=FALSE, message=FALSE, warning=FALSE, fig.width=10, fig.height=12}
+
+library(readxl) 
+library(gapminder)
+library(gganimate)
+library(gifski)
+library(av)
+library(palmerpenguins)
+library(tidyverse)
+library(ggplot2)
+library(ggimage)
+library(patchwork)
+library(ggmap)
+library(leaflet)
+library(extrafont)
+library(janitor)
+library(skimr)
+library(easystats) 
+library(modelr)
+library(broom)
+library(fitdistrplus)
+
+##does type affect diet
+
+Dino=read.csv('Dinosaur data for final.csv')
+
+
+Dino_clean=Dino%>%
+  extract(
+    period,
+    into    = c("period", "mya_start", "mya_end"),
+    regex   = "^((?:Early|Mid|Late) \\w+)\\s*(?:(\\d+)(?:-(\\d+))?\\s+million years ago)?$",
+    remove  = FALSE,
+    convert = TRUE
+  )%>%
+  mutate(
+    length   = if_else(name == "lesothosaurus", type, length),
+    type     = if_else(name == "lesothosaurus", NA_character_, type),
+    lived_in = if_else(name == "hagryphus", period, lived_in),
+    period   = if_else(name == "hagryphus", NA_character_, period)
+  )%>%
+  mutate(
+    period = factor(
+      period,
+      levels = c("Late Triassic", "Early Jurassic", "Mid Jurassic",
+                 "Late Jurassic", "Early Cretaceous", "Late Cretaceous")
+    )
+      
+  )%>%
+  mutate(mya_mid = (mya_start + mya_end) / 2)%>%
+  mutate(length = as.numeric(str_remove(length, "m")))
+
+
+
+
+
+plot1=Dino_clean%>%
+  drop_na()%>%
+  ggplot(aes(x=period,
+             fill =diet
+  ))+
+  geom_bar()+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Geological Period',
+        y='Count',
+        title='Different Dino Diets Through the Ages',
+        fill='Diets')
+
+plot2=Dino_clean%>%
+  drop_na()%>%
+  ggplot(aes(x=period,
+             fill =type
+  ))+
+  geom_bar()+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Geological Period',
+        y='Count',
+        title='Different Dino Types Through the Ages',
+        fill='Types')
+
+
+plot3=Dino_clean%>%
+  drop_na(type)%>%
+  ggplot(aes(x=type,
+             fill=diet))+
+  geom_bar()+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Dinosaur Types',
+        y='Count',
+        title='Different Dino Diets Based on Their Type',
+        fill='Diets')
+
+plot5=Dino_clean %>%
+  drop_na(type) %>%
+  ggplot(aes(x = type, fill = diet)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent)+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Dinosaur Types',
+        y='Count',
+        title='Different Dino Diets Based on Their Type Percentages',
+        fill='Diets')
+
+
+plot6=Dino_clean%>%
+  drop_na()%>%
+  ggplot(aes(x=period,
+             fill =diet
+  ))+
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent)+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Geological Period',
+        y='Count',
+        title='Different Dino Diets Through the Ages Percentages',
+        fill='Diets')
+
+
+plot7=Dino_clean%>%
+  drop_na()%>%
+  ggplot(aes(x=period,
+             fill =type
+  ))+
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent)+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Geological Period',
+        y='Count',
+        title='Different Dino Types Through the Ages Percentages',
+        fill='Types')
+
+
+
+
+(plot1+plot6)/(plot2+plot7)/(plot3+plot5)
+```
+
+# Finding out what affects the length if any
+
+This graph I wanted to do to show where the femur lengths were and what the means of each of the periods were. I think is interesting that there is a higher femur length average in the Jurassic. Usually we thing of the biggest dinosaurs to be found in the Cretaceous. This could be do to something similar before in that we find more bones from the Cretaceous so the data is skewed a little just based off of what has been found and not what actually is true.
+
+```{r echo=FALSE, fig.height=10,fig.width=8}
+plot9=Dino_clean %>%
+  drop_na(length, period) %>%
+  ggplot(aes(x = period,
+             y = length)) +
+  geom_boxplot()+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Geological Period',
+        y='Lenght of Femur',
+        title='Lengths of Femur Bones Through the Ages')
+
+plot11=Dino_clean %>%
+  drop_na(length, period) %>%
+  ggplot(aes(x = type,
+             y = length)) +
+  geom_boxplot()+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Dinosaur Type',
+       y='Length of Femur',
+       title=' Length of Femur Based on Dinosaur Type')
+
+plot12=Dino_clean %>%
+  drop_na(length, period) %>%
+  ggplot(aes(x = diet,
+             y = length)) +
+  geom_boxplot()+
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))+
+  labs(x='Geological Period',
+       y='Diet',
+       title=' Diet of Dinosaurs Based on Time Period')
+plot11+plot12/plot9
+
+```
+
+# Analysis of the Models
+
+### Modeling
+
+The next step I took was to make a was to make a bunch of models and compare their preformance and to do an anova test. I ran about eight different models. I tried to pick which ones would likely contribute to the size at first then I slowly incorperated more predictors until all of them were included. This gave me some very interesting data as seen from the summary of the model 8.
+
+```{r echo=TRUE, message=FALSE, warning=FALSE}
+mod1= lm(length ~ type, data = Dino_clean)
+mod2= lm(length ~ period, data = Dino_clean)
+mod3= lm(length ~ diet, data = Dino_clean)
+mod4= lm(length ~ type+diet, data = Dino_clean)
+mod5= lm(length ~ period+diet, data = Dino_clean)
+mod6= lm(length ~ type+period, data = Dino_clean)
+mod7= lm(length ~ type + period + diet, data = Dino_clean)
+mod8= lm(length ~type + period + diet+lived_in+mya_mid, data = Dino_clean)
+
+summary(mod8)
+
+
+```
+
+
+### Anova testing and comparing
+
+Here is shown the anova test and the plot of the preformance between all of the models. As you can see model 8 did do the best and that was the one that had all of the predictors in it. This means that most likely all of these factors related to how big the dinosaur was in some way or another.
+
+```{r echo=FALSE, message=FALSE, warning=FALSE}
+anova(mod8)
+totalmod=compare_performance(mod1,mod2,mod3,mod4,mod5,mod6,mod7,mod8)
+
+plot(totalmod)
+```
+
+# Discussion/Conclusion
+After looking at some interesting differences between the ages of their diets, sizes, types, the lengths of the femur bones is dependent on a lot of different things including their diet, type, and even when and where they lived. Based of of the anova test we can conclude that type, diet, and where they lived most heavily influenced the size of the femur bone, which indicated the total size of the dinosaur. With the diet of the dinosaur having significance still just on a lesser degree than the other three. What was surprising most of all is that the time period in which they lived didn't seem to matter much when it came to their size. This was surprising to me because I thought that for sure based on the earlier plots that time period would for sure have to do with the size of the femur.  
+
+Based on the R-squared value we can conclude that this model accounts for about 70% of the variation found within the femur bones. There could be other things like climate or age that we haven't considered. Another factor like I mentioned previously is it looks that there hasn't been a lot of bones found from earlier ages. This could impact the data if the bones are survivor biased. I am excited to keep looking into this and hopefully with time we can get more bones and find out more of a connnect.
+
